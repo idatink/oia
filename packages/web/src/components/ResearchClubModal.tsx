@@ -1,16 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { IcLock } from '@/components/OiaIcons';
+import InviteGate from '@/components/InviteGate';
 
 interface ResearchClubModalProps {
   open: boolean;
   onClose: () => void;
 }
-
-// Oia's WhatsApp number — same source as LeadCaptureModal, kept in sync there.
-const WA_NUMBER = (process.env.NEXT_PUBLIC_WA_NUMBER || '447752991023').replace(/[^0-9]/g, '');
-const WA_INVITE_GREETING = "Hi Oia, I have an invite to the Research Club.";
 
 interface PreviewClip {
   src: string;
@@ -30,19 +27,12 @@ const PREVIEW_CLIPS: PreviewClip[] = [
   { src: '/research-club/card6.gif', procedure: 'Rhinoplasty', illustrative: true },
 ];
 
-type FormState = 'idle' | 'submitting' | 'done' | 'error';
-
 /**
  * The Oia Research Club — a closed, invite-only group where members share their
  * own before/during/after journeys. This is a standalone marketing/trust surface
- * with its own lead capture (POST /api/leads), separate from the in-chat
- * capacity/waitlist gate (see lib/waitlist.ts + LeadCaptureModal).
+ * that ends in the shared invite gate (referral code or invite request).
  */
 export default function ResearchClubModal({ open, onClose }: ResearchClubModalProps) {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [state, setState] = useState<FormState>('idle');
-
   // Preview clip carousel
   const carouselRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -80,34 +70,14 @@ export default function ResearchClubModal({ open, onClose }: ResearchClubModalPr
     };
   }, [open, onClose]);
 
-  // Reset form state each time the modal is reopened, and move focus into the dialog.
+  // Move focus into the dialog each time it opens.
   // Focus matters more than usual here: the modal can open on its own, so a keyboard or
   // screen-reader user would otherwise be left outside a dialog they never asked for.
   useEffect(() => {
     if (!open) return;
-    setState('idle');
     closeRef.current?.focus();
   }, [open]);
 
-  const submit = useCallback(
-    async (e: FormEvent) => {
-      e.preventDefault();
-      if (!name.trim() || !email.trim()) return;
-      setState('submitting');
-      try {
-        const res = await fetch('/api/leads', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: name.trim(), email: email.trim() }),
-        });
-        if (!res.ok) throw new Error('request failed');
-        setState('done');
-      } catch {
-        setState('error');
-      }
-    },
-    [name, email],
-  );
 
   if (!open) return null;
 
@@ -158,8 +128,8 @@ export default function ResearchClubModal({ open, onClose }: ResearchClubModalPr
           The Oia Research Club
         </h2>
         <p className="mt-2 font-body text-[15px] text-on-surface-variant leading-relaxed max-w-md">
-          A closed circle where members share their own journeys — before, during, and six months after —
-          so the next woman considering the same thing can see a real outcome first.
+          A closed circle where members share their own journeys before, during and six months after,
+          so women considering the same procedure can see real outcomes first.
         </p>
 
         {/* Preview clips — swipeable carousel so visitors can find a procedure that relates to them */}
@@ -238,66 +208,14 @@ export default function ResearchClubModal({ open, onClose }: ResearchClubModalPr
           Shown with participant consent ahead of the Research Club&apos;s launch. Clips marked &ldquo;Illustrative&rdquo; have faces modified with AI to protect participant identity. Results vary by person; Oia never guarantees an outcome.
         </p>
 
-        {/* Invite form */}
-        <form onSubmit={submit} className="mt-6 pt-6 border-t border-outline-variant/50">
-          <h3 className="font-display text-[18px] text-on-surface mb-1.5">Currently invite-only</h3>
-
-          {state === 'done' ? (
-            <div className="rounded-card bg-primary/8 border border-primary/20 px-4 py-4">
-              <p className="font-body text-[14px] text-on-surface">
-                Thank you — we have your details and will reach out as a place opens.
-              </p>
-            </div>
-          ) : (
-            <>
-              <p className="font-body text-[13.5px] text-on-surface-variant leading-relaxed mb-4">
-                Know a member? Ask them for an introduction. Otherwise, leave your details and we&apos;ll reach out when a place opens.
-              </p>
-              <div className="space-y-2.5">
-                <input
-                  type="text"
-                  required
-                  placeholder="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full font-body text-[14px] px-4 py-3 rounded-card border border-outline-variant/60"
-                />
-                <input
-                  type="email"
-                  required
-                  placeholder="you@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full font-body text-[14px] px-4 py-3 rounded-card border border-outline-variant/60"
-                />
-                <button
-                  type="submit"
-                  disabled={state === 'submitting'}
-                  className="lift-cta w-full bg-primary text-on-primary font-body font-semibold text-[14px] px-5 py-3.5 rounded-card disabled:opacity-60"
-                >
-                  {state === 'submitting' ? 'Sending…' : 'Request an introduction'}
-                </button>
-              </div>
-              {state === 'error' && (
-                <p className="mt-2.5 font-body text-[12.5px] text-error">
-                  Something went wrong — please try again in a moment.
-                </p>
-              )}
-              <p className="mt-3 font-body text-[11.5px] text-on-surface-variant">
-                Already have an invite?{' '}
-                <a
-                  href={`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_INVITE_GREETING)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary font-semibold hover:underline"
-                >
-                  Message Oia on WhatsApp
-                </a>
-                . By continuing you agree to our Privacy Policy and Terms.
-              </p>
-            </>
-          )}
-        </form>
+        {/* Invite gate */}
+        <div className="mt-6 pt-6 border-t border-outline-variant/50">
+          <h3 className="font-display text-[18px] text-on-surface mb-1.5">Currently invite only</h3>
+          <p className="font-body text-[13.5px] text-on-surface-variant leading-relaxed mb-4">
+            If you have a referral code, enter it below. If not, request an invite and we&apos;ll be in touch.
+          </p>
+          <InviteGate />
+        </div>
       </div>
     </div>
   );
